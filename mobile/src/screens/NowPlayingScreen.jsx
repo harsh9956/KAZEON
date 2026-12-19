@@ -9,6 +9,8 @@ import {
   ScrollView,
   Modal,
   Share,
+  Animated,
+  PanResponder,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -62,6 +64,90 @@ const NowPlayingScreen = ({ navigation }) => {
   const [showSleepModal, setShowSleepModal] = useState(false);
   const [showQueueModal, setShowQueueModal] = useState(false);
   const scrollRef = useRef(null);
+
+  // Smooth swipe animation refs for cover artwork
+  const panX = useRef(new Animated.Value(0)).current;
+  const artOpacity = useRef(new Animated.Value(1)).current;
+  const nextSongRef = useRef(nextSong);
+  const prevSongRef = useRef(prevSong);
+
+  useEffect(() => {
+    nextSongRef.current = nextSong;
+    prevSongRef.current = prevSong;
+  }, [nextSong, prevSong]);
+
+  const animateTrackChange = (direction) => {
+    // direction: -1 (next / swipe left), +1 (prev / swipe right)
+    Animated.parallel([
+      Animated.timing(panX, {
+        toValue: direction * width,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(artOpacity, {
+        toValue: 0,
+        duration: 160,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      if (direction < 0) nextSongRef.current();
+      else prevSongRef.current();
+
+      // Bring new artwork smoothly from opposite side
+      panX.setValue(-direction * 90);
+      Animated.parallel([
+        Animated.spring(panX, {
+          toValue: 0,
+          friction: 7,
+          tension: 65,
+          useNativeDriver: true,
+        }),
+        Animated.timing(artOpacity, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    });
+  };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        Math.abs(gesture.dx) > 12 &&
+        Math.abs(gesture.dx) > Math.abs(gesture.dy),
+      onPanResponderMove: (_, gesture) => {
+        panX.setValue(gesture.dx * 0.75);
+      },
+      onPanResponderRelease: (_, gesture) => {
+        const swipeThreshold = 65;
+        const velocityThreshold = 0.5;
+
+        if (gesture.dx < -swipeThreshold || gesture.vx < -velocityThreshold) {
+          animateTrackChange(-1); // Swipe Left -> Next song
+        } else if (
+          gesture.dx > swipeThreshold ||
+          gesture.vx > velocityThreshold
+        ) {
+          animateTrackChange(1); // Swipe Right -> Previous song
+        } else {
+          // Chhota swipe -> center pe wapas spring
+          Animated.spring(panX, {
+            toValue: 0,
+            friction: 6,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(panX, {
+          toValue: 0,
+          friction: 6,
+          useNativeDriver: true,
+        }).start();
+      },
+    })
+  ).current;
 
   const sleepActive = Boolean(sleepEndsAt || sleepEndOfSong);
   const upcoming = queue
@@ -183,8 +269,24 @@ const NowPlayingScreen = ({ navigation }) => {
             )}
           </ScrollView>
         ) : (
-          <View style={styles.artContainer}>
-            <View style={styles.artBox}>
+          <View style={styles.artContainer} {...panResponder.panHandlers}>
+            <Animated.View
+              style={[
+                styles.artBox,
+                {
+                  opacity: artOpacity,
+                  transform: [
+                    { translateX: panX },
+                    {
+                      rotate: panX.interpolate({
+                        inputRange: [-width, 0, width],
+                        outputRange: ["-6deg", "0deg", "6deg"],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
               {currentSong.coverUrl ? (
                 <Image
                   source={{ uri: currentSong.coverUrl }}
@@ -197,7 +299,7 @@ const NowPlayingScreen = ({ navigation }) => {
                   color="rgba(255,255,255,0.22)"
                 />
               )}
-            </View>
+            </Animated.View>
           </View>
         )}
 

@@ -18,6 +18,7 @@ import RegisterScreen from "./src/screens/RegisterScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import SearchScreen from "./src/screens/SearchScreen";
 import LibraryScreen from "./src/screens/LibraryScreen";
+import JamRoomScreen from "./src/screens/JamRoomScreen";
 import PlaylistDetailScreen from "./src/screens/PlaylistDetailScreen";
 import NowPlayingScreen from "./src/screens/NowPlayingScreen";
 import { COLORS } from "./src/constants/theme";
@@ -59,6 +60,7 @@ const MainTabs = ({ navigation }) => (
         const icons = {
           Home: focused ? "home" : "home-outline",
           Search: focused ? "search" : "search-outline",
+          Jam: focused ? "radio" : "radio-outline",
           Library: focused ? "library" : "library-outline",
         };
         return <Ionicons name={icons[route.name]} size={size} color={color} />;
@@ -67,6 +69,7 @@ const MainTabs = ({ navigation }) => (
   >
     <Tab.Screen name="Home" component={HomeScreen} />
     <Tab.Screen name="Search" component={SearchScreen} />
+    <Tab.Screen name="Jam" component={JamRoomScreen} />
     <Tab.Screen name="Library" component={LibraryScreen} />
   </Tab.Navigator>
 );

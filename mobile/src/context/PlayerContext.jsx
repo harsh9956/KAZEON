@@ -58,6 +58,21 @@ export const PlayerProvider = ({ children }) => {
     setSleepEndOfSong(true);
   }, []);
 
+  // Stop playback, hide lock-screen controls & dismiss Mini Player (× button)
+  const stopAndClear = useCallback(() => {
+    if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+    try {
+      player.pause();
+      player.setActiveForLockScreen(false);
+    } catch {
+      // ignore
+    }
+    setQueue([]);
+    setCurrentIndex(-1);
+    lastRecordedIdRef.current = null;
+    clearSleepTimer();
+  }, [player, clearSleepTimer]);
+
   useEffect(() => {
     if (!sleepEndsAt) return;
     const interval = setInterval(() => {
@@ -125,20 +140,10 @@ export const PlayerProvider = ({ children }) => {
 
   useEffect(() => {
     if (!isAuthenticated) {
-      try {
-        player.pause();
-        player.setActiveForLockScreen(false);
-      } catch {
-        // ignore
-      }
-      setQueue([]);
-      setCurrentIndex(-1);
-      lastRecordedIdRef.current = null;
-      clearSleepTimer();
+      stopAndClear();
     }
-  }, [isAuthenticated, player, clearSleepTimer]);
+  }, [isAuthenticated, stopAndClear]);
 
-  // Load local offline URI first if available, else stream Cloudinary URL
   useEffect(() => {
     if (!currentSong) return;
     let cancelled = false;
@@ -387,6 +392,7 @@ export const PlayerProvider = ({ children }) => {
         setSleepTimer,
         setSleepAfterSong,
         clearSleepTimer,
+        stopAndClear,
         playSong,
         playNext,
         playAtIndex,

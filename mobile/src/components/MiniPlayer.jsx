@@ -6,23 +6,27 @@ import { getAccentColor } from "../utils/helpers";
 import { COLORS } from "../constants/theme";
 
 const MiniPlayer = ({ onOpen }) => {
-  const { currentSong, isPlaying, currentTime, duration, togglePlay } =
-    usePlayer();
+  const {
+    currentSong,
+    isPlaying,
+    currentTime,
+    duration,
+    togglePlay,
+    stopAndClear,
+  } = usePlayer();
   const { isLiked, toggleLike } = useAuth();
 
   if (!currentSong) return null;
 
   const progress = duration > 0 ? Math.min(currentTime / duration, 1) : 0;
   const liked = isLiked(currentSong._id);
+  const bgColor = currentSong.accentColor || getAccentColor(currentSong._id);
 
   return (
     <TouchableOpacity
       activeOpacity={0.92}
       onPress={onOpen}
-      style={[
-        styles.container,
-        { backgroundColor: getAccentColor(currentSong._id) },
-      ]}
+      style={[styles.container, { backgroundColor: bgColor }]}
     >
       <View style={styles.overlay}>
         <View style={styles.coverWrap}>
@@ -51,7 +55,7 @@ const MiniPlayer = ({ onOpen }) => {
         >
           <Ionicons
             name={liked ? "heart" : "heart-outline"}
-            size={21}
+            size={20}
             color={liked ? COLORS.accent : "#fff"}
           />
         </TouchableOpacity>
@@ -59,13 +63,20 @@ const MiniPlayer = ({ onOpen }) => {
         <TouchableOpacity onPress={togglePlay} style={styles.iconBtn}>
           <Ionicons
             name={isPlaying ? "pause" : "play"}
-            size={24}
+            size={23}
             color="#fff"
           />
         </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={stopAndClear}
+          hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+          style={styles.iconBtn}
+        >
+          <Ionicons name="close" size={21} color="rgba(255,255,255,0.75)" />
+        </TouchableOpacity>
       </View>
 
-      {/* Thin progress line */}
       <View style={styles.progressTrack}>
         <View
           style={[styles.progressFill, { width: `${progress * 100}%` }]}
@@ -102,10 +113,10 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   cover: { width: "100%", height: "100%" },
-  info: { flex: 1, marginRight: 6 },
+  info: { flex: 1, marginRight: 4 },
   title: { color: "#fff", fontSize: 13, fontWeight: "700" },
   artist: { color: "rgba(255,255,255,0.72)", fontSize: 11, marginTop: 1 },
-  iconBtn: { padding: 8 },
+  iconBtn: { padding: 6 },
   progressTrack: { height: 2, backgroundColor: "rgba(255,255,255,0.18)" },
   progressFill: { height: 2, backgroundColor: "#fff" },
 });
