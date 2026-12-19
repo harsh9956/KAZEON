@@ -4,6 +4,8 @@ import {
   Search,
   Library,
   Heart,
+  BarChart3,
+  Radio,
   ShieldCheck,
   Disc3,
   X,
@@ -22,7 +24,6 @@ const Sidebar = ({ open, onClose }) => {
 
   return (
     <>
-      {/* Mobile backdrop */}
       {open && (
         <div
           onClick={onClose}
@@ -35,7 +36,6 @@ const Sidebar = ({ open, onClose }) => {
           open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        {/* Brand Header */}
         <div className="flex items-center justify-between px-2 mb-8">
           <Link to="/" onClick={onClose} className="flex items-center gap-2.5">
             <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-violet-500 to-emerald-400 flex items-center justify-center shadow-lg">
@@ -59,7 +59,6 @@ const Sidebar = ({ open, onClose }) => {
           </button>
         </div>
 
-        {/* Main Navigation */}
         <nav className="space-y-1">
           <NavLink to="/" end onClick={onClose} className={navClass}>
             <Home size={18} />
@@ -74,14 +73,23 @@ const Sidebar = ({ open, onClose }) => {
             Your Library
           </NavLink>
           {isAuthenticated && (
-            <NavLink to="/liked" onClick={onClose} className={navClass}>
-              <Heart size={18} />
-              Liked Songs
-            </NavLink>
+            <>
+              <NavLink to="/liked" onClick={onClose} className={navClass}>
+                <Heart size={18} />
+                Liked Songs
+              </NavLink>
+              <NavLink to="/wrapped" onClick={onClose} className={navClass}>
+                <BarChart3 size={18} />
+                Your Wrapped
+              </NavLink>
+              <NavLink to="/jam" onClick={onClose} className={navClass}>
+                <Radio size={18} className="text-emerald-400" />
+                Jam Room
+              </NavLink>
+            </>
           )}
         </nav>
 
-        {/* Admin Section (sirf Admin ko dikhega) */}
         {isAdmin && (
           <div className="mt-6 pt-6 border-t border-white/5">
             <p className="px-3.5 mb-2 text-[11px] font-semibold uppercase tracking-widest text-white/35">
@@ -94,7 +102,6 @@ const Sidebar = ({ open, onClose }) => {
           </div>
         )}
 
-        {/* Footer Tagline */}
         <div className="mt-auto px-3 pt-4">
           <p className="text-[10px] uppercase tracking-[0.18em] text-white/25">
             A new way to experience music

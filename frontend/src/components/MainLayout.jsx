@@ -5,7 +5,7 @@ import Sidebar from "./Sidebar";
 import PlayerBar from "./PlayerBar";
 import { useAuth } from "../context/AuthContext";
 import { usePlayer } from "../context/PlayerContext";
-import { getAccentColor } from "../utils/helpers";
+import { useCoverColor } from "../utils/color";
 
 const MainLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -13,7 +13,7 @@ const MainLayout = () => {
   const { currentSong } = usePlayer();
   const navigate = useNavigate();
 
-  const accent = getAccentColor(currentSong?._id || "kazeon");
+  const accent = useCoverColor(currentSong);
 
   const handleLogout = () => {
     logout();
@@ -22,16 +22,15 @@ const MainLayout = () => {
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[#121212] text-white overflow-hidden">
-      {/* Upper Area: Sidebar + Scrollable Content */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
         <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden">
-          {/* Dynamic Ambient Top Gradient (song change pe smoothly shift!) */}
+          {/* Real Cover-Image Dynamic Ambient Gradient */}
           <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-80 transition-all duration-1000"
+            className="pointer-events-none absolute inset-x-0 top-0 h-96 transition-all duration-1000"
             style={{
-              background: `radial-gradient(ellipse 80% 70% at 30% 0%, ${accent}, transparent 75%)`,
+              background: `radial-gradient(ellipse 85% 75% at 30% 0%, ${accent}, transparent 75%)`,
             }}
           />
 
@@ -94,14 +93,12 @@ const MainLayout = () => {
             </div>
           </header>
 
-          {/* Page Content */}
           <main className="relative z-10 flex-1 overflow-y-auto px-4 md:px-8 py-6 pb-10">
             <Outlet />
           </main>
         </div>
       </div>
 
-      {/* Persistent Global Audio Player */}
       <PlayerBar />
     </div>
   );

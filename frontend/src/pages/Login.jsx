@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Disc3 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const infoMessage = location.state?.message || "";
 
   const [form, setForm] = useState({ email: "", password: "" });
   const [showPass, setShowPass] = useState(false);
@@ -29,11 +31,9 @@ const Login = () => {
 
   return (
     <div className="relative min-h-screen bg-[#121212] flex items-center justify-center p-4 overflow-y-auto">
-      {/* Subtle Dynamic Gradient Glow */}
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.22),transparent_45%),radial-gradient(circle_at_bottom_right,rgba(30,215,96,0.14),transparent_45%)]" />
 
       <div className="relative w-full max-w-md rounded-2xl bg-[#181818]/90 backdrop-blur-xl border border-white/10 p-8 shadow-2xl">
-        {/* Brand */}
         <div className="flex flex-col items-center text-center mb-8">
           <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-violet-500 to-emerald-400 flex items-center justify-center mb-3 shadow-lg">
             <Disc3 className="h-7 w-7 text-white" />
@@ -46,6 +46,12 @@ const Login = () => {
             A new way to experience music
           </p>
         </div>
+
+        {infoMessage && !error && (
+          <div className="mb-4 rounded-xl bg-violet-500/10 border border-violet-400/30 px-4 py-3 text-sm text-violet-200">
+            {infoMessage}
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-sm text-red-300">
@@ -89,6 +95,15 @@ const Login = () => {
                 {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Link
+              to="/forgot-password"
+              className="text-xs text-[#a7a7a7] hover:text-white transition"
+            >
+              Forgot password?
+            </Link>
           </div>
 
           <button

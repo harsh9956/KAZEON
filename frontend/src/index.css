@@ -24,7 +24,6 @@ body {
   overflow: hidden;
 }
 
-/* Minimal dark scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -43,7 +42,6 @@ body {
   background: rgba(255, 255, 255, 0.28);
 }
 
-/* Custom sleek range slider (Seek bar & Volume) */
 input[type="range"].kz-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -66,4 +64,19 @@ input[type="range"].kz-slider::-webkit-slider-thumb {
 
 input[type="range"].kz-slider:hover::-webkit-slider-thumb {
   transform: scale(1.2);
+}
+
+@keyframes kz-eq {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.kz-eq-bar {
+  transform-origin: bottom;
+  animation: kz-eq 0.9s ease-in-out infinite;
 }

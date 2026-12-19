@@ -1,14 +1,22 @@
-import Song from "../models/Song.js";
 import mongoose from "mongoose";
+import Song from "../models/Song.js";
 import User from "../models/User.js";
 import Playlist from "../models/Playlist.js";
 import cloudinary, {
   uploadBufferToCloudinary,
 } from "../config/cloudinary.js";
 
-// @desc    Upload a new song (audio + optional cover image)
-// @route   POST /api/songs
-// @access  Private/Admin
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Pick a clean hex color from Cloudinary's colors response
+const extractAccentHex = (coverResult) => {
+  const hex =
+    coverResult?.colors?.[0]?.[0] ||
+    coverResult?.predominant?.google?.[0]?.[0] ||
+    "";
+  return typeof hex === "string" && hex.startsWith("#") ? hex : "";
+};
+
 export const uploadSong = async (req, res, next) => {
   let audioResult = null;
   let coverResult = null;
@@ -16,7 +24,6 @@ export const uploadSong = async (req, res, next) => {
   try {
     const { title, artist, album, genre, lyrics } = req.body;
 
-    // 1. Validate required text fields
     if (!title || !artist) {
       return res.status(400).json({
         success: false,
@@ -24,7 +31,6 @@ export const uploadSong = async (req, res, next) => {
       });
     }
 
-    // 2. Check audio file exists
     const audioFile = req.files?.audio?.[0];
     const coverFile = req.files?.cover?.[0];
 
@@ -35,22 +41,19 @@ export const uploadSong = async (req, res, next) => {
       });
     }
 
-    // 3. Upload audio to Cloudinary inside "kazeon/songs"
-    // Note: Cloudinary audio ke liye resource_type: "video" use karta hai
     audioResult = await uploadBufferToCloudinary(audioFile.buffer, {
       resource_type: "video",
       folder: "kazeon/songs",
     });
 
-    // 4. Upload cover image (optional) inside "kazeon/covers"
     if (coverFile) {
       coverResult = await uploadBufferToCloudinary(coverFile.buffer, {
         resource_type: "image",
         folder: "kazeon/covers",
+        colors: true,
       });
     }
 
-    // 5. Save song details in MongoDB
     const song = await Song.create({
       title,
       artist,
@@ -62,6 +65,7 @@ export const uploadSong = async (req, res, next) => {
       audioPublicId: audioResult.public_id,
       coverUrl: coverResult ? coverResult.secure_url : "",
       coverPublicId: coverResult ? coverResult.public_id : "",
+      accentColor: coverResult ? extractAccentHex(coverResult) : "",
       uploadedBy: req.user._id,
     });
 
@@ -71,8 +75,6 @@ export const uploadSong = async (req, res, next) => {
       song,
     });
   } catch (error) {
-    // Cleanup: Agar MongoDB save ya cover upload fail ho jaye,
-    // to already uploaded Cloudinary files delete kar do (no junk files!)
     if (audioResult?.public_id) {
       await cloudinary.uploader
         .destroy(audioResult.public_id, { resource_type: "video" })
@@ -83,21 +85,13 @@ export const uploadSong = async (req, res, next) => {
         .destroy(coverResult.public_id, { resource_type: "image" })
         .catch(() => {});
     }
-
     next(error);
   }
 };
 
-// Helper: Escape special characters for safe regex search
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-// @desc    Get all songs (with search, genre filter, sort, pagination)
-// @route   GET /api/songs
-// @access  Public
 export const getAllSongs = async (req, res, next) => {
   try {
     const { search, genre, sort = "newest", page = 1, limit = 20 } = req.query;
-
     const filter = {};
 
     if (search) {
@@ -110,10 +104,13 @@ export const getAllSongs = async (req, res, next) => {
     }
 
     if (genre && genre.toLowerCase() !== "all") {
-      filter.genre = { $regex: `^${escapeRegex(genre.trim())}$`, $options: "i" };
+      filter.genre = {
+        $regex: `^${escapeRegex(genre.trim())}$`,
+        $options: "i",
+      };
     }
 
-    let sortOption = { createdAt: -1 }; // newest first
+    let sortOption = { createdAt: -1 };
     if (sort === "popular") sortOption = { plays: -1, createdAt: -1 };
     if (sort === "oldest") sortOption = { createdAt: 1 };
 
@@ -121,8 +118,11 @@ export const getAllSongs = async (req, res, next) => {
     const limitNum = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
     const skip = (pageNum - 1) * limitNum;
 
+    const hiddenFields = req.user ? "" : "-audioUrl -audioPublicId";
+
     const [songs, total] = await Promise.all([
       Song.find(filter)
+        .select(hiddenFields)
         .sort(sortOption)
         .skip(skip)
         .limit(limitNum)
@@ -142,13 +142,9 @@ export const getAllSongs = async (req, res, next) => {
   }
 };
 
-// @desc    Get single song by ID
-// @route   GET /api/songs/:id
-// @access  Public
 export const getSongById = async (req, res, next) => {
   try {
     const { id } = req.params;
-
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
@@ -156,7 +152,10 @@ export const getSongById = async (req, res, next) => {
       });
     }
 
-    const song = await Song.findById(id).populate("uploadedBy", "name");
+    const hiddenFields = req.user ? "" : "-audioUrl -audioPublicId";
+    const song = await Song.findById(id)
+      .select(hiddenFields)
+      .populate("uploadedBy", "name");
 
     if (!song) {
       return res.status(404).json({
@@ -165,22 +164,15 @@ export const getSongById = async (req, res, next) => {
       });
     }
 
-    res.status(200).json({
-      success: true,
-      song,
-    });
+    res.status(200).json({ success: true, song });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Increment play count for a song
-// @route   POST /api/songs/:id/play
-// @access  Public
 export const incrementPlayCount = async (req, res, next) => {
   try {
     const { id } = req.params;
-
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
@@ -201,24 +193,17 @@ export const incrementPlayCount = async (req, res, next) => {
       });
     }
 
-    res.status(200).json({
-      success: true,
-      plays: song.plays,
-    });
+    res.status(200).json({ success: true, plays: song.plays });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Update song details (and optional cover image)
-// @route   PUT /api/songs/:id
-// @access  Private/Admin
 export const updateSong = async (req, res, next) => {
   let newCoverResult = null;
 
   try {
     const { id } = req.params;
-
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
@@ -235,26 +220,25 @@ export const updateSong = async (req, res, next) => {
     }
 
     const { title, artist, album, genre, lyrics } = req.body;
-
     if (title !== undefined) song.title = title;
     if (artist !== undefined) song.artist = artist;
     if (album !== undefined) song.album = album;
     if (genre !== undefined) song.genre = genre;
     if (lyrics !== undefined) song.lyrics = lyrics;
 
-    // Optional: replace cover image
     const coverFile = req.files?.cover?.[0];
     if (coverFile) {
       newCoverResult = await uploadBufferToCloudinary(coverFile.buffer, {
         resource_type: "image",
         folder: "kazeon/covers",
+        colors: true,
       });
 
       const oldCoverPublicId = song.coverPublicId;
       song.coverUrl = newCoverResult.secure_url;
       song.coverPublicId = newCoverResult.public_id;
+      song.accentColor = extractAccentHex(newCoverResult);
 
-      // Save first, then delete old cover
       await song.save();
 
       if (oldCoverPublicId) {
@@ -281,13 +265,9 @@ export const updateSong = async (req, res, next) => {
   }
 };
 
-// @desc    Delete song from Cloudinary & MongoDB
-// @route   DELETE /api/songs/:id
-// @access  Private/Admin
 export const deleteSong = async (req, res, next) => {
   try {
     const { id } = req.params;
-
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
@@ -303,7 +283,6 @@ export const deleteSong = async (req, res, next) => {
       });
     }
 
-    // 1. Delete audio & cover from Cloudinary (only KAZEON files via public_id)
     if (song.audioPublicId) {
       await cloudinary.uploader
         .destroy(song.audioPublicId, { resource_type: "video" })
@@ -315,7 +294,6 @@ export const deleteSong = async (req, res, next) => {
         .catch(() => {});
     }
 
-    // 2. Clean up references in User & Playlist collections
     await Promise.all([
       User.updateMany(
         {},

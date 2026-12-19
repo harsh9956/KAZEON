@@ -42,6 +42,10 @@ const songSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    accentColor: {
+      type: String,
+      default: "",
+    },
     lyrics: {
       type: String,
       default: "",

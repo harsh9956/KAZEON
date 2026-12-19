@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Play, Flame, Clock3, Music2 } from "lucide-react";
+import { Play, Flame, Clock3, Music2, Sparkles } from "lucide-react";
 import api from "../api/axios";
 import SongCard from "../components/SongCard";
 import { usePlayer } from "../context/PlayerContext";
@@ -13,6 +13,7 @@ const Home = () => {
   const [songs, setSongs] = useState([]);
   const [trending, setTrending] = useState([]);
   const [recent, setRecent] = useState([]);
+  const [dailyMix, setDailyMix] = useState({ mixName: "", songs: [] });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -26,14 +27,22 @@ const Home = () => {
         setTrending(trendRes.data.songs || []);
 
         if (isAuthenticated) {
-          const recRes = await api.get("/users/recent");
+          const [recRes, mixRes] = await Promise.all([
+            api.get("/users/recent"),
+            api.get("/users/daily-mix"),
+          ]);
           const recSongs = (recRes.data.recent || [])
             .map((entry) => entry.song)
             .filter(Boolean)
             .slice(0, 6);
           setRecent(recSongs);
+          setDailyMix({
+            mixName: mixRes.data.mixName || "Your Daily Mix",
+            songs: mixRes.data.songs || [],
+          });
         } else {
           setRecent([]);
+          setDailyMix({ mixName: "", songs: [] });
         }
       } catch (err) {
         console.error("Home load error:", err.message);
@@ -84,6 +93,31 @@ const Home = () => {
           </button>
         )}
       </section>
+
+      {/* Auto Daily Mix */}
+      {dailyMix.songs.length > 0 && (
+        <section>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Sparkles size={18} className="text-violet-400" />
+              <h2 className="text-xl font-bold tracking-tight">
+                {dailyMix.mixName}
+              </h2>
+            </div>
+            <button
+              onClick={() => playSong(dailyMix.songs[0], dailyMix.songs)}
+              className="text-xs text-emerald-300 hover:underline font-semibold cursor-pointer"
+            >
+              Play Mix →
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+            {dailyMix.songs.slice(0, 6).map((song) => (
+              <SongCard key={song._id} song={song} list={dailyMix.songs} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Recently Played */}
       {recent.length > 0 && (

@@ -50,3 +50,18 @@ export const isAdmin = (req, res, next) => {
     message: "Access denied. Admin only.",
   });
 };
+// Optional Guard: token ho to req.user set karo, warna guest rehne do (no error)
+export const optionalProtect = async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      const token = authHeader.split(" ")[1];
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const user = await User.findById(decoded.id);
+      if (user) req.user = user;
+    }
+  } catch {
+    // Ignore invalid/expired token for public browsing
+  }
+  next();
+};
